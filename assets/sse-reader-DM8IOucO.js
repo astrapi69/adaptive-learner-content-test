@@ -1,0 +1,6 @@
+async function e(e,t){throw e instanceof DOMException&&e.name===`AbortError`||!t.toNetworkError?e:await t.toNetworkError(e)}async function t(e){let t=await e.text().catch(()=>``);return Error(`SSE request failed (${e.status}): ${t}`)}async function n(n){let i;try{i=await fetch(n.url,{method:`POST`,headers:{"Content-Type":`application/json`,Accept:`text/event-stream`,...n.headers??{}},body:JSON.stringify(n.body),signal:n.signal})}catch(t){return e(t,n)}if(await n.onResponse?.(i),!i.ok)throw await(n.toHttpError??t)(i);if(!i.body)throw Error(`SSE response has no body`);let a=i.body.getReader(),o=new TextDecoder(`utf-8`),s=``;try{for(;;){let t;try{t=await a.read()}catch(t){return e(t,n)}let{value:i,done:c}=t;if(c){if(s.trim().length>0){let e=r(s);e&&n.onEvent(e)}return}s+=o.decode(i,{stream:!0});let l=s.indexOf(`
+
+`);for(;l!==-1;){let e=s.slice(0,l);s=s.slice(l+2);let t=r(e);t&&n.onEvent(t),l=s.indexOf(`
+
+`)}}}finally{try{a.releaseLock()}catch{}}}function r(e){let t=`message`,n=[];for(let r of e.split(/\r?\n/)){if(!r||r.startsWith(`:`))continue;let e=r.indexOf(`:`),i=e===-1?r:r.slice(0,e),a=e===-1?``:r.slice(e+1),o=a.startsWith(` `)?a.slice(1):a;i===`event`?t=o:i===`data`&&n.push(o)}if(n.length===0)return null;let r=n.join(`
+`),i;try{i=JSON.parse(r)}catch{i=r}return{event:t,data:i}}export{n as streamSse};
