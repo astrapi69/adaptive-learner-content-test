@@ -23,6 +23,8 @@
 #     make export          Ein Set für KI-Review exportieren (ARGS="<slug> [--split-size N] ...").
 #     make export-anki     Ein Set als Anki-Deck (.apkg) exportieren (ARGS="<slug> [--lang xx] [--out PATH]").
 #     make audit           Überblick über deine Inhalte ausgeben.
+#     make check-book      Ein Set gegen das Buch prüfen, aus dem es gemacht ist
+#                          (ARGS="--book <Checkout> --since <ältere Auflage> --set sets/<lang>/<slug>").
 #     make clean           Die lokale Umgebung entfernen.
 #
 # Du brauchst nur "make" und "python3". Kein pip, kein venv, kein Poetry von Hand.
@@ -40,7 +42,7 @@ PIP := $(VENV)/bin/pip
 ENGINE_PIN := $(shell cat schema/engine-version.txt)
 ENGINE_STAMP := node_modules/.engine-$(ENGINE_PIN)
 
-.PHONY: validate lint lint-warnings prose-check setup generate export export-anki audit clean help
+.PHONY: validate lint lint-warnings prose-check setup generate export export-anki audit check-book clean help
 
 help:
 	@echo "make validate        - Inhalte prüfen (richtet sich beim ersten Mal selbst ein)"
@@ -52,6 +54,7 @@ help:
 	@echo "make export          - Set für KI-Review exportieren (ARGS=\"<slug> [--split-size N] ...\")"
 	@echo "make export-anki     - Set als Anki-Deck (.apkg) exportieren (ARGS=\"<slug> [--lang xx] [--out PATH]\")"
 	@echo "make audit           - Inhalts-Überblick"
+	@echo "make check-book      - Set gegen sein Buch prüfen (ARGS=\"--book <Checkout> --since <Ref> --set <Set>\")"
 	@echo "make clean           - lokale Umgebung entfernen"
 
 # Die lokale Umgebung. Wird nur angelegt, wenn sie fehlt (Sentinel .venv/.ready).
@@ -114,6 +117,15 @@ export-anki: $(VENV)/.ready
 
 audit: $(VENV)/.ready
 	@$(PY) scripts/audit_content.py
+
+# Ein Set, das aus einem Buch gemacht ist, gegen das Buch prüfen: Sätze,
+# Werte, Code-Blöcke und Tabellenzeilen, die die ältere Auflage hatte und das
+# Buch nicht mehr hat. Von Hand, wenn das Buch eine neue Auflage bekommt; das
+# Ergebnis gehört in den Pull Request, der das Set nachzieht. Braucht nur
+# Python 3 und git (kein venv), z. B.:
+#     make check-book ARGS="--book ../mein-buch --since v1.0.0 --set sets/de/mein-set"
+check-book:
+	@python3 scripts/check_against_book.py $(ARGS)
 
 clean:
 	rm -rf $(VENV)
