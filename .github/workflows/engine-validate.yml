@@ -39,9 +39,13 @@ jobs:
         run: node scripts/validate_with_engine.mjs --self-test
       - name: Validate all lessons and manifests with the engine
         run: node scripts/validate_with_engine.mjs .
-      - name: Author lints (warnings, non-blocking)
-        # The warning tier never blocks - it reports authoring smells the
-        # error gate deliberately lets pass. It runs here so a lint shipped in
+      - name: Author lints (warnings)
+        # The warning tier does not block by itself - it reports authoring
+        # smells the error gate deliberately lets pass. A repository can make
+        # selected warning rules block its own CI by listing them under
+        # blocking_warnings in its .github/quality-state.json (#83); the
+        # decision lives there, so this workflow stays identical in every
+        # repository. It runs here so a lint shipped in
         # a newly pinned engine release becomes visible on its own: warnings
         # otherwise reach nobody unless someone runs `make lint-warnings` by
         # hand, so a pin bump changes a version number and nothing on screen.
@@ -50,12 +54,11 @@ jobs:
         # accepted warning to an error turns the gate red, and the summary is
         # where that is explained (template#101).
         if: ${{ !cancelled() && steps.selftest.outcome == 'success' }}
-        continue-on-error: true
         run: |
-          # Keep the runner's exit code: 0 without errors, 1 with errors (the
-          # gate above has failed on them already), anything else a crash. A
-          # crash must show red instead of a green step with an empty table
-          # that reads like "no warnings".
+          # The runner's exit code: 0 without errors, 1 with errors (the gate
+          # above has failed on them already), anything else a crash. A crash
+          # must show red instead of a green step with an empty table that
+          # reads like "no warnings".
           set +e
           node scripts/validate_with_engine.mjs --warnings . > /tmp/lint-warnings.txt 2>&1
           status=$?
@@ -63,8 +66,13 @@ jobs:
           cat /tmp/lint-warnings.txt
           # Per rule, and for every warning the repository decided to keep
           # (.github/quality-state.json) the decision next to the number and a
-          # comparison of the recorded elements with the current ones.
+          # comparison of the recorded elements with the current ones. Its
+          # exit code: 1 when a rule listed under blocking_warnings has a
+          # finding no accepted record covers, 2 when it cannot read its input.
+          set +e
           python3 scripts/quality_state.py warnings /tmp/lint-warnings.txt >> "$GITHUB_STEP_SUMMARY"
+          blocking=$?
+          set -e
           {
             echo
             echo "<details><summary>full list</summary>"
@@ -74,4 +82,12 @@ jobs:
             echo '```'
             echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
-          exit $status
+          # A crashed runner wins: its output proves nothing either way. Then
+          # the repository's blocking warnings, then the runner's own code.
+          if [ "$status" -ne 0 ] && [ "$status" -ne 1 ]; then
+            exit "$status"
+          fi
+          if [ "$blocking" -ne 0 ]; then
+            exit "$blocking"
+          fi
+          exit "$status"

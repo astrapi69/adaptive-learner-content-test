@@ -2,7 +2,7 @@
 """Repository-owned quality decisions, read by the template-owned workflows.
 
 The CI workflows come from the content template and are identical in every
-repository, so that a divergence check can hold them. Two decisions are not
+repository, so that a divergence check can hold them. Three decisions are not
 identical across repositories, and they live in the repository's own
 ``.github/quality-state.json`` instead of in a workflow edit:
 
@@ -20,14 +20,25 @@ identical across repositories, and they live in the repository's own
   error, its ID changes tier (``W-X`` becomes ``E-X``); the runner prints the
   engine's rename table, so the record is still recognized under its old name
   and the summary reports the raise instead of calling the findings resolved.
+* ``blocking_warnings``: warning rules this repository treats as blocking,
+  each with the date and the reason (#83). The engine runner never fails on a
+  warning, so without this a repository could make a warning block its own CI
+  only by writing the rule again as an error. A finding of a listed rule that
+  no ``accepted_warnings`` record covers fails the warnings step. Only a
+  warning can be listed; an error blocks anyway.
 
 Commands (all write Markdown for the job summary to stdout):
 
     python3 scripts/quality_state.py prose --status N --report FILE
         exit code: what the prose step should exit with
     python3 scripts/quality_state.py warnings FILE
+        exit code: 1 when a listed blocking warning has a finding that is not
+        accepted, 0 otherwise
     python3 scripts/quality_state.py accept RULE FILE --reason TEXT [--decision URL] [--since DATE]
         records the current findings of RULE as accepted
+
+Every command exits 2 when the state file or its input cannot be read: a
+decision that cannot be read is never taken for "nothing to block".
 """
 from __future__ import annotations
 
@@ -45,6 +56,7 @@ TABLE_ROWS = 50
 
 FINDING_LINE = re.compile(r"^(?P<path>[^ ].*?):(?P<line>\d+): ")
 RULE_ID = r"[EW]-[A-Z0-9-]+"
+WARNING_ID = re.compile(r"W-[A-Z0-9-]+")
 ISSUE_FILE = re.compile(r"^(?:WARN|✗) (?P<path>\S+)")
 ISSUE_ENTRY = re.compile(rf"^\s+\[(?P<rule>{RULE_ID})\] (?P<pointer>\S+)")
 RENAMED_LINE = re.compile(rf"^RENAMED (?P<retired>{RULE_ID}) -> (?P<current>{RULE_ID})$")
@@ -72,7 +84,23 @@ def load_state(path: Path = STATE_PATH) -> dict:
             raise ValueError(f"{path}: accepted warning {entry.get('rule', '?')} needs {', '.join(missing)}")
         if is_error(entry["rule"]):
             raise ValueError(f"{path}: {_refusal(entry['rule'])}")
+    _check_blocking(state.get("blocking_warnings", []), path)
     return state
+
+
+def _check_blocking(entries: object, path: Path) -> None:
+    """Raise ValueError unless every blocking entry names a warning, a date and
+    a reason."""
+    if not isinstance(entries, list):
+        raise ValueError(f"{path}: blocking_warnings must be a list")
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError(f"{path}: every blocking warning is an object with rule, since and reason")
+        missing = [key for key in ("rule", "since", "reason") if not entry.get(key)]
+        if missing:
+            raise ValueError(f"{path}: blocking warning {entry.get('rule', '?')} needs {', '.join(missing)}")
+        if not WARNING_ID.fullmatch(entry["rule"]):
+            raise ValueError(f"{path}: {entry['rule']} is not a warning; only a W- rule can be made blocking")
 
 
 # --- the prose gate -----------------------------------------------------------
@@ -212,7 +240,8 @@ def warnings_report(output: str, state: dict, root: Path = Path(".")) -> str:
     per_rule = Counter(finding.rule for finding in findings)
     accepted = {entry["rule"]: entry for entry in state.get("accepted_warnings", [])}
     warned = {rule for rule in per_rule if not is_error(rule)}
-    lines = ["### Author lints (warnings, non-blocking)", "", "| rule | count | accepted | status |", "|---|---|---|---|"]
+    tier = "the listed ones blocking" if state.get("blocking_warnings") else "non-blocking"
+    lines = [f"### Author lints (warnings, {tier})", "", "| rule | count | accepted | status |", "|---|---|---|---|"]
     for rule in sorted(warned | set(accepted), key=lambda r: (-per_rule[renames.get(r, r)], r)):
         entry = accepted.get(rule)
         if entry is None:
@@ -230,7 +259,49 @@ def warnings_report(output: str, state: dict, root: Path = Path(".")) -> str:
         for rule, entry in sorted(accepted.items()):
             link = f" ([decision]({entry['decision']}))" if entry.get("decision") else ""
             lines.append(f"- `{rule}` since {entry['since']}: {entry['reason']}{link}")
+    lines += _blocking_lines(state, blocking_findings(output, state, root), renames)
     return "\n".join(lines) + "\n"
+
+
+def blocking_findings(output: str, state: dict, root: Path = Path(".")) -> dict[str, list[str]]:
+    """Per listed blocking rule, the elements with a finding that no
+    ``accepted_warnings`` record covers; a rule without such an element is
+    left out. A listed rule the engine has since raised to an error is left out
+    too: its findings block the gate as errors already."""
+    findings = parse_findings(output)
+    renames = parse_renames(output)
+    accepted = {entry["rule"]: set(entry["ids"]) for entry in state.get("accepted_warnings", [])}
+    blocking: dict[str, list[str]] = {}
+    for entry in state.get("blocking_warnings", []):
+        rule = entry["rule"]
+        current_rule = renames.get(rule, rule)
+        if is_error(current_rule):
+            continue
+        covered = accepted.get(rule, set()) | accepted.get(current_rule, set())
+        found = {element_key(f, root) for f in findings if f.rule == current_rule}
+        if left := sorted(found - covered):
+            blocking[rule] = left
+    return blocking
+
+
+def _blocking_lines(state: dict, blocking: dict[str, list[str]], renames: dict[str, str]) -> list[str]:
+    """The summary section of the blocking rules: each with its decision and
+    what is left, so a red step says why on the summary page."""
+    entries = state.get("blocking_warnings", [])
+    if not entries:
+        return []
+    lines = ["", "**Blocking warnings** (a finding no accepted record covers fails this step)", ""]
+    for entry in entries:
+        rule = entry["rule"]
+        current_rule = renames.get(rule, rule)
+        if is_error(current_rule):
+            status = f"raised to `{current_rule}`: it blocks as an error, remove the entry"
+        elif left := blocking.get(rule):
+            status = f"**{len(left)} blocking**: {', '.join(left[:5])}{' ...' if len(left) > 5 else ''}"
+        else:
+            status = "nothing left that blocks"
+        lines.append(f"- `{rule}` since {entry['since']}: {entry['reason']}. {status}")
+    return lines
 
 
 def accept_warnings(state: dict, rule: str, output: str, root: Path, reason: str, since: str, decision: str | None = None) -> dict:
@@ -268,15 +339,20 @@ def main(argv: list[str]) -> int:
     accept.add_argument("--since", default=datetime.date.today().isoformat())
     args = parser.parse_args(argv)
 
-    state = load_state()
+    try:
+        state = load_state()
+        text = (args.report if args.command == "prose" else args.output).read_text(encoding="utf-8")
+    except (OSError, ValueError) as unreadable:
+        print(f"quality-state: cannot read its input: {unreadable}", file=sys.stderr)
+        return 2
     if args.command == "prose":
-        sys.stdout.write(prose_report(args.report.read_text(encoding="utf-8"), state, args.status))
+        sys.stdout.write(prose_report(text, state, args.status))
         return prose_exit_code(state, args.status)
     if args.command == "warnings":
-        sys.stdout.write(warnings_report(args.output.read_text(encoding="utf-8"), state))
-        return 0
+        sys.stdout.write(warnings_report(text, state))
+        return 1 if blocking_findings(text, state) else 0
     try:
-        updated = accept_warnings(state, args.rule, args.output.read_text(encoding="utf-8"), Path("."),
+        updated = accept_warnings(state, args.rule, text, Path("."),
                                   reason=args.reason, since=args.since, decision=args.decision)
     except ValueError as refusal:
         parser.error(str(refusal))
