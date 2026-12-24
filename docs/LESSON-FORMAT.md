@@ -313,6 +313,12 @@ A set is described twice, so each field has one home:
   `title_native`, `tags`, `visibility`, `version`, `lesson_count` and the
   rest. `make lint` compares the two entries of every set
   (`validateManifestPair`, `MANIFEST-ENTRY-MISMATCH`).
+- A change to a lesson of an existing set raises the set's `version`, in both
+  manifests: an installed set fetches changed lessons only when its version
+  changes. On a pull request `set-versions.yml` fails when files under
+  `<path>/lessons/` changed and the root entry's version is not higher than
+  on the base (`python scripts/check_set_versions.py --base origin/main`).
+  How big a step the change deserves stays your call.
 - Leave the lesson count out of the `title` and `description` prose, or keep
   it equal to `lesson_count`: a digit count that differs is flagged
   (`W-LESSON-COUNT-CLAIM`).

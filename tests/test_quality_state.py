@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("quality_state", REPO_ROOT / "scripts" / "quality_state.py")
@@ -271,3 +274,166 @@ def test_a_recorded_error_fails_loudly(tmp_path):
     path.write_text(json.dumps({"accepted_warnings": [{**RAISED_RECORD, "rule": "E-MANIFEST-ENTRY-MISMATCH"}]}))
     with pytest.raises(ValueError, match="cannot be accepted"):
         quality_state.load_state(path)
+
+
+# --- blocking warnings (#83) ----------------------------------------------------
+
+
+def _run_warnings(tmp_path, monkeypatch, state, output=WARNINGS_OUTPUT):
+    """``quality_state.py warnings`` as the workflow runs it: from the
+    repository root, with the state file in .github/ and the runner output in
+    a file."""
+    root = _lesson(tmp_path)
+    (root / ".github").mkdir(exist_ok=True)
+    (root / ".github/quality-state.json").write_text(json.dumps(state))
+    report = root / "lint-warnings.txt"
+    report.write_text(output, encoding="utf-8")
+    monkeypatch.chdir(root)
+    return quality_state.main(["warnings", str(report)])
+
+
+BLOCKING_CARD_UNUSED = {"rule": "W-CARD-UNUSED", "since": "2026-12-24", "reason": "every card is used here"}
+
+
+def test_a_listed_warning_that_is_present_blocks(tmp_path, monkeypatch):
+    # Until #83 this exited 0: the warnings step reported and never blocked.
+    assert _run_warnings(tmp_path, monkeypatch, {"blocking_warnings": [BLOCKING_CARD_UNUSED]}) == 1
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        {},
+        {"blocking_warnings": []},
+        {"blocking_warnings": [{**BLOCKING_CARD_UNUSED, "rule": "W-HINT-LENGTH"}]},
+        {
+            "blocking_warnings": [BLOCKING_CARD_UNUSED],
+            "accepted_warnings": [
+                {"rule": "W-CARD-UNUSED", "since": "2026-12-24", "reason": "r",
+                 "ids": ["sets/de/x/lessons/01-a.json#/cards"]}
+            ],
+        },
+    ],
+    ids=["no-state", "empty-list", "listed-rule-without-findings", "all-findings-accepted"],
+)
+def test_nothing_blocks_without_an_unaccepted_finding_of_a_listed_rule(tmp_path, monkeypatch, state):
+    assert _run_warnings(tmp_path, monkeypatch, state) == 0
+
+
+def test_an_accepted_record_covers_only_its_own_elements(tmp_path):
+    root = _lesson(tmp_path)
+    state = {
+        "blocking_warnings": [{**BLOCKING_CARD_UNUSED, "rule": "W-CLOZE-NO-CARRIER"}],
+        "accepted_warnings": [{"rule": "W-CLOZE-NO-CARRIER", "since": "2026-12-24", "reason": "r", "ids": ["ex-other"]}],
+    }
+    assert quality_state.blocking_findings(WARNINGS_OUTPUT, state, root) == {"W-CLOZE-NO-CARRIER": ["ex-abc"]}
+
+
+def test_a_listed_rule_raised_to_an_error_is_left_to_the_gate(tmp_path):
+    root = _lesson(tmp_path)
+    state = {"blocking_warnings": [{**BLOCKING_CARD_UNUSED, "rule": "W-MANIFEST-ENTRY-MISMATCH"}]}
+    assert quality_state.blocking_findings(RAISED_OUTPUT, state, root) == {}
+    report = quality_state.warnings_report(RAISED_OUTPUT, state, root)
+    assert "raised to `E-MANIFEST-ENTRY-MISMATCH`: it blocks as an error, remove the entry" in report
+
+
+def test_the_report_names_the_blocking_rule_its_reason_and_what_is_left(tmp_path):
+    root = _lesson(tmp_path)
+    report = quality_state.warnings_report(WARNINGS_OUTPUT, {"blocking_warnings": [BLOCKING_CARD_UNUSED]}, root)
+    assert "### Author lints (warnings, the listed ones blocking)" in report
+    assert (
+        "- `W-CARD-UNUSED` since 2026-12-24: every card is used here. "
+        "**1 blocking**: sets/de/x/lessons/01-a.json#/cards"
+    ) in report
+
+
+def test_without_a_listed_rule_the_report_says_non_blocking(tmp_path):
+    report = quality_state.warnings_report(WARNINGS_OUTPUT, {}, _lesson(tmp_path))
+    assert report.startswith("### Author lints (warnings, non-blocking)")
+    assert "Blocking warnings" not in report
+
+
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        ({"rule": "W-CARD-UNUSED", "since": "2026-12-24"}, "needs reason"),
+        ({"rule": "W-CARD-UNUSED", "reason": "r"}, "needs since"),
+        ({"since": "2026-12-24", "reason": "r"}, "needs rule"),
+        ({"rule": "E-CARD-REF", "since": "2026-12-24", "reason": "r"}, "not a warning"),
+        ({"rule": "card-unused", "since": "2026-12-24", "reason": "r"}, "not a warning"),
+        ("W-CARD-UNUSED", "is an object"),
+    ],
+    ids=["no-reason", "no-since", "no-rule", "an-error", "not-a-rule-id", "not-an-object"],
+)
+def test_a_malformed_blocking_entry_fails_loudly(tmp_path, entry, message):
+    path = tmp_path / "state.json"
+    path.write_text(json.dumps({"blocking_warnings": [entry]}))
+    with pytest.raises(ValueError, match=message):
+        quality_state.load_state(path)
+
+
+def test_blocking_warnings_must_be_a_list(tmp_path):
+    path = tmp_path / "state.json"
+    path.write_text(json.dumps({"blocking_warnings": BLOCKING_CARD_UNUSED}))
+    with pytest.raises(ValueError, match="must be a list"):
+        quality_state.load_state(path)
+
+
+def test_an_unreadable_runner_output_exits_2(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert quality_state.main(["warnings", str(tmp_path / "missing.txt")]) == 2
+
+
+def test_an_unreadable_state_file_exits_2_not_1(tmp_path, monkeypatch):
+    # 1 means "a listed warning blocks"; a state nobody can read is not that.
+    report = tmp_path / "lint-warnings.txt"
+    report.write_text(WARNINGS_OUTPUT, encoding="utf-8")
+    (tmp_path / ".github").mkdir()
+    (tmp_path / ".github/quality-state.json").write_text("{not json")
+    monkeypatch.chdir(tmp_path)
+    assert quality_state.main(["warnings", str(report)]) == 2
+
+
+# --- the warnings step of engine-validate.yml ----------------------------------
+
+
+def _warnings_step_script() -> str:
+    workflow = yaml.safe_load((REPO_ROOT / ".github/workflows/engine-validate.yml").read_text(encoding="utf-8"))
+    [step] = [s for s in workflow["jobs"]["engine-validate"]["steps"] if s.get("name", "").startswith("Author lints")]
+    assert "continue-on-error" not in step, "a continue-on-error step can never fail the job"
+    return step["run"]
+
+
+@pytest.mark.parametrize(
+    ("runner_status", "state", "expected"),
+    [
+        (0, {}, 0),
+        (0, {"blocking_warnings": [BLOCKING_CARD_UNUSED]}, 1),
+        (1, {}, 1),
+        (3, {}, 3),
+        (3, {"blocking_warnings": [BLOCKING_CARD_UNUSED]}, 3),
+    ],
+    ids=["clean", "listed-warning-blocks", "errors-keep-their-code", "crash-wins", "crash-wins-over-the-switch"],
+)
+def test_the_warnings_step_exits_with_the_crash_first_then_the_switch(tmp_path, runner_status, state, expected):
+    root = _lesson(tmp_path)
+    (root / "scripts").mkdir()
+    (root / "scripts/quality_state.py").symlink_to(REPO_ROOT / "scripts/quality_state.py")
+    (root / ".github").mkdir()
+    (root / ".github/quality-state.json").write_text(json.dumps(state))
+    shims = tmp_path / "bin"
+    shims.mkdir()
+    node = shims / "node"
+    node.write_text(f"#!/bin/sh\ncat <<'EOF'\n{WARNINGS_OUTPUT}EOF\nexit {runner_status}\n")
+    node.chmod(0o755)
+    summary = tmp_path / "summary.md"
+    result = subprocess.run(
+        ["bash", "-e", "-c", _warnings_step_script()],
+        cwd=root,
+        env={**os.environ, "PATH": f"{shims}{os.pathsep}{os.environ['PATH']}", "GITHUB_STEP_SUMMARY": str(summary)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == expected, result.stdout + result.stderr
+    assert "### Author lints" in summary.read_text(encoding="utf-8")

@@ -48,6 +48,10 @@ entries only catch what a learner types, an ASCII spelling for a keyboard
 without umlauts among them. A surname that is also a German word written
 without its sharp s goes into ``PROPER_NAMES``, matched case-sensitively.
 
+A lesson file that names both its languages, neither of them German, is out of
+the umlaut check as a whole: "gross" in an English lesson is English. The
+banned characters are still checked there.
+
 This file, its test, the stem generator and its data are exempt from the
 umlaut check too, for the same reason the banned characters are built from
 code points: a list of misspellings has to contain them. ``tests/test_check_prose.py`` asserts the
@@ -328,6 +332,8 @@ def prose_segments(path: str, text: str) -> list[tuple[int, str]]:
             document = json.loads(text)
         except ValueError:
             return list(enumerate(text.splitlines(), start=1))
+        if _without_german(document):
+            return []
         collected: list[str] = []
         _walk_json(document, False, collected, _code_keys(document))
         lines = text.splitlines()
@@ -375,6 +381,23 @@ def _yaml_segments(text: str) -> list[tuple[int, str]]:
             tags_indent = len(match.group(1))
             segments.append((number, value))
     return segments
+
+
+def _without_german(document) -> bool:
+    """True for a lesson that names both its languages and neither is German.
+
+    The umlaut check looks for German written without its umlauts and sharp s,
+    and its whole-word list holds short words such as "gross" that are also
+    English. In a lesson that is English on both sides they are English: the
+    English edition of a book says "gross damage" (alc-books, 2026-12-05). A
+    lesson that names no language, or German on either side, keeps the check.
+    """
+    if not isinstance(document, dict):
+        return False
+    languages = [document.get("target_language"), document.get("source_language")]
+    if not all(isinstance(language, str) and language for language in languages):
+        return False
+    return not any(language.lower().split("-")[0] == "de" for language in languages)
 
 
 def _code_keys(document) -> set[str]:

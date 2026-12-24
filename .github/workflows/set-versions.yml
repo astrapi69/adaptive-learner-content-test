@@ -1,0 +1,41 @@
+# Set-version gate (alc-books#57): a pull request that changes a set's lessons
+# raises that set's version in the root manifest. That the set's own manifest
+# says the same is the engine gate's rule (E-MANIFEST-ENTRY-MISMATCH in
+# engine-validate.yml), not repeated here.
+#
+# An installed set fetches changed lessons only when its version changes (the
+# engine's updateAvailable compares the cached version with the manifest's),
+# so a lesson change that keeps the version reaches nobody who has the set.
+# The rule and its reasons are in the docstring of
+# scripts/check_set_versions.py. Self-test first: a gate never seen firing is
+# a blind gate.
+name: Set versions
+
+on:
+  pull_request:
+
+# Coerce Node-runtime actions onto Node 24 as a safety net for any
+# action still defaulting to the deprecated Node 20 runtime.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  set-versions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The gate diffs against the merge base with the pull request's
+          # base branch, so it needs the history.
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install the gate's dependency
+        run: pip install "pyyaml>=6,<7"
+      - name: Set-version gate self-test
+        run: python scripts/check_set_versions.py --self-test
+      - name: Set-version gate against the pull request's base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python scripts/check_set_versions.py --base "origin/$BASE_REF"
