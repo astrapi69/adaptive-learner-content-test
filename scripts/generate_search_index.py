@@ -14,7 +14,8 @@ count cards exactly.
 
 Per set the index records:
   * id, name (set title), description
-  * source_language, target_language (ISO 639-1 base codes), level
+  * source_language, target_language (ISO 639-1 base codes; an absent
+    source_language is "en", as in the engine), level
   * domain (default "language")
   * lesson_count: lessons actually listed in the set manifest
   * card_count: exact sum of ``cards[]`` over every lesson (a lesson
@@ -85,6 +86,18 @@ REQUIRED_SET_FIELDS = (
 
 def base_lang(code: str) -> str:
     return (code or "").split("-")[0].lower()
+
+
+def source_language(set_entry: dict) -> str:
+    """The set's source language, ``"en"`` when it declares none.
+
+    Mirrors ``resolveLanguagePair`` in learn-content-engine (and the manifest
+    schema's default): an absent or null ``source_language`` is English.
+
+    Example: ``source_language({"target_language": "fr"}) == "en"``.
+    """
+    declared = set_entry.get("source_language")
+    return "en" if declared is None else declared
 
 
 REVIEW_STATUS_VALUES = ("authored", "generated", "reviewed")
@@ -263,7 +276,7 @@ def build_set_entry(
         "id": sid,
         "name": set_entry.get("title") or set_entry.get("name") or sid,
         "description": collapse_ws(set_entry.get("description")),
-        "source_language": base_lang(set_entry.get("source_language", "")),
+        "source_language": base_lang(source_language(set_entry)),
         "target_language": base_lang(set_entry.get("target_language", "")),
         "level": (set_entry.get("level") or "").strip().lower(),
         "domain": (set_entry.get("domain") or "language").strip().lower(),
