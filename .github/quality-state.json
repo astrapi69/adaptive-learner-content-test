@@ -1,0 +1,19 @@
+{
+  "blocking_warnings": [
+    {
+      "rule": "W-LANG-PAIR-SAME",
+      "since": "2026-12-26",
+      "reason": "validate_content.py rejected a language set whose source and target language are the same until adaptive-learner-content-template#92 left the rule to the engine as this warning; adaptive-learner-content-template#91 keeps it blocking"
+    },
+    {
+      "rule": "W-SET-TITLE-NATIVE",
+      "since": "2026-12-26",
+      "reason": "validate_content.py rejected a set without title_native until adaptive-learner-content-template#92 left the rule to the engine as this warning, for language sets only; adaptive-learner-content-template#91 keeps it blocking"
+    },
+    {
+      "rule": "W-CARD-BACK-SCRIPT",
+      "since": "2026-12-26",
+      "reason": "validate_content.py rejected a card back without a letter of a non-Latin source language's script until adaptive-learner-content-template#92 left the rule to the engine as this warning; adaptive-learner-content-template#91 keeps it blocking"
+    }
+  ]
+}
