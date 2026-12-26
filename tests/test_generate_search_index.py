@@ -18,6 +18,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 
@@ -125,6 +127,31 @@ def test_a_set_without_a_path_is_an_error() -> None:
     errors: list[str] = []
     gsi.build_set_entry({"id": "no-path"}, 1, "2026-09-24T00:00:00Z", errors)
     assert any("no-path" in error and "path" in error for error in errors), errors
+
+
+# --- the source language of a set entry -------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("declared", "indexed"),
+    [
+        ({}, "en"),
+        ({"source_language": None}, "en"),
+        ({"source_language": "de"}, "de"),
+        ({"source_language": "pt-BR"}, "pt"),
+    ],
+    ids=["omitted", "null", "declared", "regional-tag"],
+)
+def test_the_source_language_of_a_set_entry(declared: dict, indexed: str) -> None:
+    """The index records the base code of the set's source language, and a
+    set that declares none is English, as in the engine."""
+    entry = gsi.build_set_entry(
+        {"id": "probe", "target_language": "fr", "level": "a1", **declared},
+        1,
+        "2026-12-26T00:00:00Z",
+        [],
+    )
+    assert entry["source_language"] == indexed
 
 
 # --- the generated stamp -----------------------------------------------------
