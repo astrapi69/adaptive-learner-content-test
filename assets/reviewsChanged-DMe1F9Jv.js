@@ -1,0 +1,1 @@
+var e=`adaptive-learner:reviews-changed`;function t(){try{typeof window<`u`&&window.dispatchEvent(new Event(e))}catch{}}export{t as n,e as t};

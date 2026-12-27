@@ -1,0 +1,1 @@
+import{Zn as e}from"./index-Cjqb1aeB.js";import{o as t}from"./vendor-markdown-C3RFlxRg.js";var n=t();function r({children:t,as:r=`p`,variant:i=`default`,className:a,...o}){return n.jsx(r,{className:e(`text-fg-muted text-[0.85rem]`,a),...o,children:t})}export{r as t};

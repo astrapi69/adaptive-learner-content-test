@@ -1,0 +1,1 @@
+import{o as e}from"./vendor-markdown-C3RFlxRg.js";var t=e();function n({title:e,tags:n,description:r,actions:i,status:a,className:o,metaClassName:s,actionsClassName:c,testId:l}){return t.jsxs(`li`,{className:o,"data-testid":l,children:[t.jsxs(`div`,{className:s,children:[e,n,r]}),t.jsxs(`div`,{className:c,children:[a,i]})]})}export{n as t};

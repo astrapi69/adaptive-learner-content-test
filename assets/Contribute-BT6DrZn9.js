@@ -1,0 +1,1 @@
+import{a as e}from"./vendor-react-Bd4ueDYl.js";import{o as t}from"./vendor-markdown-C3RFlxRg.js";var n=t();function r(){return n.jsx(e,{to:`/content`,replace:!0})}export{r as default};

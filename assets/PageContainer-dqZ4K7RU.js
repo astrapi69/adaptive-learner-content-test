@@ -1,0 +1,1 @@
+import{Zn as e}from"./index-Cjqb1aeB.js";import{o as t}from"./vendor-markdown-C3RFlxRg.js";var n=t(),r=`mx-auto w-full max-w-5xl p-4`;function i({children:t,className:i,testId:a}){return n.jsx(`main`,{id:`main`,"data-slot":`page-container`,"data-testid":a,className:e(r,i),children:t})}export{i as t};
