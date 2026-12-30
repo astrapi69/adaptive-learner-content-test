@@ -51,6 +51,8 @@ sets:
     path: sets/de/evaluation-pilot
     version: '1.0.2'
     lesson_count: 1
+    # Test-Set: Die App zeigt es nur im Entwicklermodus.
+    visibility: hidden
     evaluation:
       scheme: pass_fail
       pass_percent: 60
@@ -75,6 +77,8 @@ sets:
     path: sets/de/evaluation-pilot-control
     version: '1.0.1'
     lesson_count: 1
+    # Test-Set: Die App zeigt es nur im Entwicklermodus.
+    visibility: hidden
     description: >-
       Dieselben zehn Fragen zu europäischen Hauptstädten, ohne eigene
       Bestehensgrenze: Im Prüfungsmodus gilt die Grenze aus den

@@ -49,6 +49,9 @@ ergeben genau 70 Prozent. Testszenario in der App:
 
 1. Dieses Repo als eigenes Content-Repo verbinden; es ist keine
    Standardquelle der App.
+   Beide Sets sind mit `visibility: hidden` versteckt. Die App zeigt sie nur
+   bei eingeschaltetem Entwicklermodus
+   ([adaptive-learner#4419](https://github.com/astrapi69/adaptive-learner/issues/4419)).
 2. Einstellungen › Lernen › „In der Lektion“ › Lektionsmodus: den
    Standardmodus auf „Prüfen“ (der Prüfungsmodus, englisch „Exam“) und die
    Bestehens-Grenze auf 80 % setzen. Die Bewertung des Sets erscheint nur
