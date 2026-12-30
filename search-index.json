@@ -1,6 +1,6 @@
 {
   "repo": "astrapi69/adaptive-learner-content-test",
-  "generated": "2026-10-13T14:39:06Z",
+  "generated": "2026-12-30T22:14:37Z",
   "schema_version": "1.0",
   "sets": [
     {
@@ -41,7 +41,7 @@
         "test",
         "evaluation"
       ],
-      "visibility": "visible",
+      "visibility": "hidden",
       "review_status": "authored",
       "ai_validated": false,
       "trust_level": 1,
@@ -63,7 +63,7 @@
         "test",
         "evaluation"
       ],
-      "visibility": "visible",
+      "visibility": "hidden",
       "review_status": "authored",
       "ai_validated": false,
       "trust_level": 1,
