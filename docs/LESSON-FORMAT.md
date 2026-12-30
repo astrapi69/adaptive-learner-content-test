@@ -357,6 +357,8 @@ summary, in place of the learner's own threshold
 ([adaptive-learner#3736](https://github.com/astrapi69/adaptive-learner/issues/3736)).
 Instead of typing a grade table, copy one from the engine's
 [grading presets](https://github.com/astrapi69/learn-content-engine/blob/main/schema/grading-presets.json)
-(national school and exam scales, each with its source).
+(national school and exam scales, each with its source). A working example
+is the `evaluation-pilot` set in
+[adaptive-learner-content-test](https://github.com/astrapi69/adaptive-learner-content-test).
 Details: the engine reference,
 [Evaluation](https://github.com/astrapi69/learn-content-engine/blob/main/docs/lesson-format.md#evaluation).
