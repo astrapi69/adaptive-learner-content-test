@@ -43,8 +43,10 @@ jobs:
       - name: Install the pinned engine release
         # The test suite needs it: generate_exercises.py asks the engine
         # (scripts/engine_check.mjs) for the semantic rules and the quality
-        # minimums instead of keeping a copy of them.
-        run: npm install --no-save "learn-content-engine@$(cat schema/engine-version.txt)" "yaml@^2.9.0"
+        # minimums instead of keeping a copy of them. ajv is for the tests of
+        # the app schema gate (scripts/check_app_schema.mjs), which run the
+        # script itself.
+        run: npm install --no-save "learn-content-engine@$(cat schema/engine-version.txt)" "yaml@^2.9.0" "ajv@^8.20.0"
       - name: Prose gate self-test
         # Blocking always: a gate that does not fire on known-bad input is
         # broken, whatever the repository's backlog.

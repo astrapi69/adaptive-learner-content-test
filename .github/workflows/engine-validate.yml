@@ -32,13 +32,32 @@ jobs:
           node-version: "24"
       - name: Install the pinned engine release
         # yaml is installed explicitly (the runner parses the manifests
-        # itself); the version range matches the engine's own dependency.
-        run: npm install --no-save "learn-content-engine@$(cat schema/engine-version.txt)" "yaml@^2.9.0"
+        # itself), and so is ajv (the app schema gate below validates with
+        # it); each version range matches the engine's own dependency.
+        run: npm install --no-save "learn-content-engine@$(cat schema/engine-version.txt)" "yaml@^2.9.0" "ajv@^8.20.0"
       - name: Self-test (the gate must bite before it may pass)
         id: selftest
         run: node scripts/validate_with_engine.mjs --self-test
       - name: Validate all lessons and manifests with the engine
         run: node scripts/validate_with_engine.mjs .
+      - name: App schema gate (the newest app release must accept the content)
+        # The steps above ask the pinned engine. A learner runs an app
+        # release, and that release pins an engine of its own: content that
+        # uses a field or an enum value only the newer engine knows passes
+        # every step above and is refused by the app
+        # (adaptive-learner-content-template#118). This step validates every
+        # lesson and manifest against the schemas of the newest
+        # adaptive-learner release and names the release, both schema
+        # versions and how many files it checked. It fails closed: a release
+        # or a schema it cannot read is red (exit 2), never skipped. It also
+        # runs when the engine gate above failed, since the two answers are
+        # independent of each other.
+        if: ${{ !cancelled() }}
+        env:
+          # Lifts the rate limit of the release lookup. The script sends it
+          # to api.github.com and to no other host.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/check_app_schema.mjs .
       - name: Author lints (warnings)
         # The warning tier does not block by itself - it reports authoring
         # smells the error gate deliberately lets pass. A repository can make
