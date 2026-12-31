@@ -18,6 +18,14 @@
 #                          Warnungen (W-*). Nutzt dieselbe Extension-Registry
 #                          wie das Gate, ext: Lektionen werden also validiert
 #                          statt abgewiesen.
+#     make app-schema      Prüft jede Lektion und jedes Manifest gegen die Schemata
+#                          des neuesten App-Releases (adaptive-learner): der
+#                          zweite Blick desselben CI-Workflows. Das Engine-Gate
+#                          fragt die gepinnte Engine, die Lernenden haben aber ein
+#                          App-Release mit eigenem Pin. Braucht Netz (Release und
+#                          Schemata kommen von GitHub); sind sie nicht lesbar,
+#                          endet der Lauf mit Exit 2 statt grün. Ein bestimmtes
+#                          Release prüfen: ARGS="--release v2.19.0".
 #     make setup           Nur die lokale Umgebung anlegen/aktualisieren.
 #     make generate        KI-Aufgaben generieren (braucht einen API-Schlüssel, siehe README).
 #     make export          Ein Set für KI-Review exportieren (ARGS="<slug> [--split-size N] ...").
@@ -42,12 +50,13 @@ PIP := $(VENV)/bin/pip
 ENGINE_PIN := $(shell cat schema/engine-version.txt)
 ENGINE_STAMP := node_modules/.engine-$(ENGINE_PIN)
 
-.PHONY: validate lint lint-warnings prose-check setup generate export export-anki audit check-book clean help
+.PHONY: validate lint lint-warnings app-schema prose-check setup generate export export-anki audit check-book clean help
 
 help:
 	@echo "make validate        - Inhalte prüfen (richtet sich beim ersten Mal selbst ein)"
 	@echo "make lint            - Engine-Gate lokal (Selbsttest + alle Lektionen/Manifeste)"
 	@echo "make lint-warnings   - derselbe Lauf, zusätzlich mit Warnungen (W-*)"
+	@echo "make app-schema      - Inhalte gegen die Schemata des neuesten App-Releases prüfen (braucht Netz)"
 	@echo "make prose-check      - Em-Dash, unsichtbare Zeichen, fehlende Umlaute in allen Dateien"
 	@echo "make setup           - lokale Umgebung anlegen"
 	@echo "make generate        - KI-Aufgaben generieren (API-Schlüssel nötig; ARGS=\"--topic ...\")"
@@ -77,7 +86,7 @@ validate: $(VENV)/.ready
 # Neuinstallation, weil sich der Stempel-Name ändert).
 $(ENGINE_STAMP):
 	@echo ">> Installiere learn-content-engine@$(ENGINE_PIN) (einmalig, lokal in node_modules/) ..."
-	npm install --no-save --no-package-lock --no-audit --no-fund "learn-content-engine@$(ENGINE_PIN)" "yaml@^2.9.0"
+	npm install --no-save --no-package-lock --no-audit --no-fund "learn-content-engine@$(ENGINE_PIN)" "yaml@^2.9.0" "ajv@^8.20.0"
 	@touch "$(ENGINE_STAMP)"
 
 lint: $(ENGINE_STAMP)
@@ -95,6 +104,14 @@ prose-check:
 
 lint-warnings: $(ENGINE_STAMP)
 	node scripts/validate_with_engine.mjs --warnings .
+
+# App-Schema-Gate: jede Lektion und jedes Manifest gegen die Schemata des
+# neuesten App-Releases, gelesen von GitHub. Meldet das Release, beide
+# Schema-Versionen und die Zahl der geprüften Dateien. Exit 1: das Release
+# lehnt eine Datei ab. Exit 2: das Gate konnte nicht prüfen (kein Netz, kein
+# Release, kein lesbares Schema); das ist nie ein Bestehen.
+app-schema: $(ENGINE_STAMP)
+	node scripts/check_app_schema.mjs . $(ARGS)
 
 # KI-Aufgaben generieren. Argumente durchreichen, z. B.:
 #     make generate ARGS="--topic 'Im Cafe bestellen' --target-lang fr --source-lang de"

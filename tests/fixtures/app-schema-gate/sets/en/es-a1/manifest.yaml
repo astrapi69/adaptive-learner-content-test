@@ -1,0 +1,27 @@
+# Fixture of tests/test_check_app_schema.py, not content: the data of the
+# template's example set, so the gate's tests run on the same files in every
+# repository that carries them.
+schema_version: '1.5'
+name: Example set, Spanish A1
+description: A one-lesson example set. Replace it with your own content.
+sets:
+  - id: example-set
+    title: Spanish A1 (example)
+    title_native: Español A1 (ejemplo)
+    target_language: es
+    source_language: en
+    domain: language
+    level: A1
+    path: sets/en/es-a1
+    version: '1.0.0'
+    lesson_count: 1
+    visibility: hidden
+    tags:
+      - example
+      - spanish
+      - a1
+metadata:
+  author: Your Name
+  license: CC-BY-SA-4.0
+  lessons:
+    - 01-example.json
