@@ -1,0 +1,1 @@
+function e(e,t){let n=e.trim().toLowerCase().replace(/[^a-z0-9]+/g,`_`).replace(/^_+|_+$/g,``);return n?t(`subjects.${n}`,e):e}function t(t,n){return t.split(` > `).map(t=>e(t,n)).join(` > `)}export{t as n,e as t};

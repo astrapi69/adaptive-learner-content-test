@@ -1,0 +1,1 @@
+async function e(e){if(typeof navigator>`u`||!navigator.clipboard)return!1;try{return await navigator.clipboard.writeText(e),!0}catch{return!1}}function t(){return typeof navigator<`u`&&typeof navigator.clipboard?.readText==`function`}async function n(){if(!t())return null;try{return await navigator.clipboard.readText()}catch{return null}}export{e as n,n as r,t};

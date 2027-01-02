@@ -1,0 +1,1 @@
+import{t}from"./createLucideIcon-CMFCD-a6.js";var e={name:`chevron-up`,size:24,node:[[`path`,{d:`m18 15-6-6-6 6`,key:`153udz`}]]};e.node;var n=t(e);export{n as t};

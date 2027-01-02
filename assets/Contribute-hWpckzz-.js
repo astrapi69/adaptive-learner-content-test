@@ -1,0 +1,1 @@
+import{a as e}from"./vendor-react-CeNKt6f2.js";import{o as t}from"./vendor-markdown-D64E-woX.js";var n=t();function r(){return n.jsx(e,{to:`/content`,replace:!0})}export{r as default};

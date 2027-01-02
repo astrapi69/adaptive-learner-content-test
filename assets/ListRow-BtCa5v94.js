@@ -1,0 +1,1 @@
+import{o}from"./vendor-markdown-D64E-woX.js";var t=o();function n({title:o,tags:n,description:r,actions:i,status:a,className:e,metaClassName:s,actionsClassName:c,testId:l}){return t.jsxs(`li`,{className:e,"data-testid":l,children:[t.jsxs(`div`,{className:s,children:[o,n,r]}),t.jsxs(`div`,{className:c,children:[a,i]})]})}export{n as t};

@@ -1,0 +1,1 @@
+import{fr as e}from"./index-Dcbd9ukD.js";import{o as t}from"./vendor-markdown-D64E-woX.js";var n=t(),r=`mx-auto w-full max-w-5xl p-4`;function i({children:t,className:i,testId:a}){return n.jsx(`main`,{id:`main`,"data-slot":`page-container`,"data-testid":a,className:e(r,i),children:t})}export{i as t};

@@ -1,0 +1,1 @@
+var e=[`image/jpeg`,`image/png`,`image/webp`];function t(t){return e.includes(t)}function n(e){let t=e.indexOf(`,`),n=t>=0?e.slice(t+1):e,r=n.endsWith(`==`)?2:+!!n.endsWith(`=`);return Math.floor(n.length*3/4)-r}export{t as n,n as t};

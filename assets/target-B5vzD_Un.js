@@ -1,0 +1,1 @@
+import{t}from"./createLucideIcon-CMFCD-a6.js";var e={name:`target`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}],[`circle`,{cx:`12`,cy:`12`,r:`6`,key:`1vlfrh`}],[`circle`,{cx:`12`,cy:`12`,r:`2`,key:`1c9p78`}]]};e.node;var n=t(e);export{n as t};

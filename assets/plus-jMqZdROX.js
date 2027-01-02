@@ -1,0 +1,1 @@
+import{t}from"./createLucideIcon-CMFCD-a6.js";var e={name:`plus`,size:24,node:[[`path`,{d:`M5 12h14`,key:`1ays0h`}],[`path`,{d:`M12 5v14`,key:`s699le`}]]};e.node;var n=t(e);export{n as t};
